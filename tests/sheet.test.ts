@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { parse } from 'yaml';
 import { findBlocks, parseEncounter } from '../src/encounter.ts';
 import { readMonster } from '../src/monster.ts';
-import { inline, packOrder, renderSheet } from '../src/sheet.ts';
+import { DEFAULT_LAYOUT, inline, packOrder, renderFights, renderSheet } from '../src/sheet.ts';
+import { checkDue, checkLicense, type Post } from '../src/license.ts';
 const read = (type: string, body: string) => parseEncounter({ type, body, heading: 'Bridge', line: 0 }, 'Note', parse);
 const pick = (c: object, ...k: string[]) => Object.fromEntries(k.map(x => [x, (c as Record<string, unknown>)[x]]));
 
@@ -63,4 +64,33 @@ test("a short card fills the gap before a long one", () => {
   const all = [g("Short", 200), g("Long", 3500), g("Tiny", 50)];
   assert.deepEqual(packOrder(all, o).map(x => x.combatant.name), ["Short", "Tiny", "Long"]);
   assert.equal(packOrder(all, o).length, all.length);
+});
+test('several fights: a shared creature is printed once at the back', () => {
+  const o = { paper: 'A4', blankRows: 2, textSize: 8.5 } as const;
+  const fight = (title: string, body: string) => ({ title, groups: read('initiative', body).combatants.map(c => ({ combatant: c, monster: readMonster({ name: c.name, hp: 7, actions: [{ name: 'Bite', desc: `by ${c.name}` }] }, c.name) })) });
+  const fights = [fight('One', '2x Goblin\nOgre'), fight('Two', '3x Goblin')];
+  const each = renderFights('Night', fights, o, DEFAULT_LAYOUT), back = renderFights('Night', fights, o, { ...DEFAULT_LAYOUT, statBlocks: 'back', conditions: true, rounds: 0 });
+  assert.equal(each.match(/by Goblin/g)!.length, 2);
+  assert.equal(back.match(/by Goblin/g)!.length, 1);
+  assert.equal(back.match(/class="hp"/g)!.length, 6);
+  assert.equal(back.match(/class="cond"/g)!.length, 6);
+  assert.equal(back.match(/<article/g)!.length, 3);
+  assert.ok(!back.includes('class="rounds"') && each.includes('class="rounds"'));
+});
+test('license answers', async () => {
+  const sent: string[] = [];
+  const says = (status: number, json: unknown): Post => (_, body) => { sent.push(body); return Promise.resolve({ status, json }); };
+  assert.equal(await checkLicense(' A-B ', 'p==', says(200, { success: true, purchase: { refunded: false } })), 'ok');
+  assert.equal(sent[0], 'product_id=p%3D%3D&license_key=A-B&increment_uses_count=false');
+  assert.equal(await checkLicense('x', 'p', says(200, { success: true, purchase: { refunded: true } })), 'invalid');
+  assert.equal(await checkLicense('x', 'p', says(404, { success: false })), 'invalid');
+  assert.equal(await checkLicense('x', 'p', says(503, null)), 'offline');
+  assert.equal(await checkLicense('x', 'p', () => Promise.reject(new Error('no network'))), 'offline');
+  assert.equal(await checkLicense('', 'p', says(200, { success: true })), 'invalid');
+  assert.equal(await checkLicense('x', 'p', says(403, { error: 'blocked' })), 'offline');
+  assert.equal(await checkLicense('x', 'p', says(200, null)), 'offline');
+  const day = 86400000;
+  assert.equal(checkDue(100 * day, 106 * day), false);
+  assert.equal(checkDue(100 * day, 107 * day), true);
+  assert.equal(checkDue(200 * day, 107 * day), true);
 });
