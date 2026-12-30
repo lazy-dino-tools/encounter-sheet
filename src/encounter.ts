@@ -70,11 +70,11 @@ function parseLines(body: string, title: string): Encounter {
     }
     const link = /\[\[[^\]]*\]\]/.exec(line)?.[0];
     // Keep the link out of the way so words inside it are never read as fields.
-    if (link) line = line.replace(link, '\u0000');
+    if (link) line = line.replace(link, '\uE000');
     line = line.replace(/\([^)]*\)\s*$/, '');
     let count = 1, player = false, hp: number | undefined, ac: string | undefined, mod: number | undefined, init: number | undefined;
     const take = (re: RegExp, fn: (m: RegExpExecArray) => void) => { const m = re.exec(line); if (m) { fn(m); line = line.slice(0, m.index) + ' ' + line.slice(m.index + m[0].length); } };
-    take(/^(\d+)\s*x\s+|^(\d+)x(?=\u0000)/i, m => { count = Number(m[1] ?? m[2]); });
+    take(/^(\d+)\s*x\s+|^(\d+)x(?=\uE000)/i, m => { count = Number(m[1] ?? m[2]); });
     take(/\s+x\s*(\d+)(?=\s|$)/i, m => { count = Number(m[1]); });
     take(/\s+hp\s+(\d+)(?:\s*\/\s*(\d+))?(?=\s|$)/i, m => { hp = Number(m[2] ?? m[1]); });
     take(/\s+ac\s+(\d+)(?=\s|$)/i, m => { ac = m[1]; });
@@ -84,7 +84,7 @@ function parseLines(body: string, title: string): Encounter {
     take(/\s+(?:cr\s+[\d./]+|xp\s+\d+)(?=\s|$)/i, () => {});
     take(/\s+player(?=\s|$)/i, () => { player = true; });
     take(/\s+level\s+\d+(?=\s|$)/i, () => { player = true; });
-    const nl = nameAndLink(line.replace('\u0000', link ?? '').replace(/\s+/g, ' '));
+    const nl = nameAndLink(line.replace('\uE000', link ?? '').replace(/\s+/g, ' '));
     if (!nl.name) { out.warnings.push(`Could not read: ${original.trim()}`); continue; }
     out.combatants.push({ ...nl, count: clampCount(count, nl.name, out.warnings), player, hp, ac, mod, init });
   }
@@ -135,7 +135,7 @@ function readCreature(entry: unknown, warnings: string[]): Combatant | null {
     const o = body as Record<string, unknown>;
     if (typeof o.creature !== 'string') return null;
     const nl = nameAndLink(o.creature);
-    return { name: typeof o.name === 'string' ? o.name : nl.name, link: nl.link ?? (typeof o.name === 'string' ? nl.name : undefined), count: clampCount(count, nl.name, warnings), player: false, hp: num(o.hp), ac: o.ac === undefined ? undefined : String(o.ac), mod: num(o.modifier ?? o.mod), init: num(o.initiative) };
+    return { name: typeof o.name === 'string' ? o.name : nl.name, link: nl.link ?? (typeof o.name === 'string' ? nl.name : undefined), count: clampCount(count, nl.name, warnings), player: false, hp: num(o.hp), ac: typeof o.ac === 'number' || typeof o.ac === 'string' ? String(o.ac) : undefined, mod: num(o.modifier ?? o.mod), init: num(o.initiative) };
   }
   const parts = Array.isArray(body) ? body.map(String) : typeof body === 'string' ? body.split(',').map(s => s.trim()) : [];
   if (!parts[0]) return null;

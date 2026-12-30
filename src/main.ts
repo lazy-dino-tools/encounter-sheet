@@ -77,7 +77,7 @@ export default class EncounterSheetPlugin extends Plugin {
 
   private async creatureInNote(note: TFile): Promise<Raw | null> {
     const body = /^\s*(`{3,}|~{3,})\s*statblock\s*\r?\n([\s\S]*?)^\s*\1\s*$/m.exec(await this.app.vault.cachedRead(note))?.[2];
-    const front = this.app.metadataCache.getFileCache(note)?.frontmatter as Raw | undefined;
+    const front = this.app.metadataCache.getFileCache(note)?.frontmatter;
     let raw: Raw | null = null;
     if (body) try { const y: unknown = parseYaml(body); if (y && typeof y === 'object') raw = y as Raw; } catch { /* fall through to the frontmatter */ }
     if (front && (front.statblock || front.stats || front.hp)) raw = { ...front, ...raw };

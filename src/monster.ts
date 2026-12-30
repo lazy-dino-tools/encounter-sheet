@@ -11,14 +11,14 @@ const text = (v: unknown): string => {
   if (v === null || v === undefined || v === false) return '';
   if (Array.isArray(v)) return v.map(text).filter(Boolean).join(', ');
   if (typeof v === 'object') return Object.entries(v).map(([k, x]) => `${k} ${text(x)}`.trim()).join(', ');
-  return String(v).trim();
+  return typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v).trim() : '';
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const signed = (n: number) => (n < 0 ? `\u2212${-n}` : `+${n}`);
 export const abilityMod = (score: number) => Math.floor((score - 10) / 2);
 
 function bonuses(v: unknown): string {
-  const pairs = (Array.isArray(v) ? v : [v]).flatMap(x => (x && typeof x === 'object' ? Object.entries(x) : []));
+  const pairs = (Array.isArray(v) ? (v as unknown[]) : [v]).flatMap(x => (x && typeof x === 'object' ? Object.entries(x) : []));
   // Fantasy Statblocks also allows { name, desc } style entries here.
   return pairs.filter(([k]) => k !== 'desc').map(([k, n]) => `${cap(k)} ${typeof n === 'number' ? signed(n) : text(n)}`).join(', ');
 }
