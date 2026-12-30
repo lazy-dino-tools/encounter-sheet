@@ -1,0 +1,9 @@
+{
+  "id": "encounter-sheet",
+  "name": "Encounter Sheet",
+  "version": "0.1.0",
+  "minAppVersion": "1.7.4",
+  "description": "Print one fight on as few pages as possible: turn order, numbered hit point boxes and stat blocks, from the encounter already in your note.",
+  "author": "Lazy Dino",
+  "isDesktopOnly": true
+}
